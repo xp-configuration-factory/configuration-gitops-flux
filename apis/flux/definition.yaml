@@ -125,3 +125,39 @@ spec:
                   required:
                     - providerConfigName
                     - source
+            status:
+              type: object
+              description: Observed state of the Flux installation.
+              properties:
+                conditions:
+                  type: array
+                  description: Conditions of the Flux resource, such as Ready and Synced.
+                  items:
+                    type: object
+                    description: A condition of the Flux resource.
+                    properties:
+                      type:
+                        type: string
+                        description: Type of the condition, for example Ready or Synced.
+                      status:
+                        type: string
+                        description: Status of the condition, one of True, False or Unknown.
+                      reason:
+                        type: string
+                        description: Machine-readable reason for the last transition of the condition.
+                      message:
+                        type: string
+                        description: Human-readable details about the last transition of the condition.
+                      lastTransitionTime:
+                        type: string
+                        format: date-time
+                        description: Time of the last transition of the condition.
+                      observedGeneration:
+                        type: integer
+                        format: int64
+                        description: Generation of the resource the condition was set for.
+                    required:
+                      - type
+                      - status
+                      - lastTransitionTime
+                      - reason
