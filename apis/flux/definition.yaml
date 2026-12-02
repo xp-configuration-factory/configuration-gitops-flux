@@ -67,8 +67,6 @@ spec:
                               description: flux helm-chart version to run.
                               type: string
                               default: "2.10.6"
-                          required:
-                            - version
                         fluxSync:
                           description: Configuration for the Flux Sync Helm-Chart.
                           type: object
@@ -77,8 +75,6 @@ spec:
                               description: flux sync helm-chart version to run.
                               type: string
                               default: "1.7.2"
-                          required:
-                            - version
                     source:
                       description: Where the desired cluster state is read from. Only a Git repository is supported.
                       type: object
@@ -122,14 +118,10 @@ spec:
                                     \"refs/merge-requests/1/head\""
                                   type: string
                           required:
-                            - interval
-                            - timeout
                             - url
-                            - path
                             - ref
                       required:
                         - git
                   required:
                     - providerConfigName
-                    - managementPolicies
                     - source
