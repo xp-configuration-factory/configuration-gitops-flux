@@ -12,6 +12,20 @@ spec:
     - name: v1alpha1
       served: true
       referenceable: true
+      additionalPrinterColumns:
+        - name: git-url
+          type: string
+          jsonPath: .spec.parameters.source.git.url
+        - name: ref
+          type: string
+          jsonPath: .spec.parameters.source.git.ref.name
+        - name: path
+          type: string
+          jsonPath: .spec.parameters.source.git.path
+        - name: kubeconfig-secret
+          type: string
+          priority: 1
+          jsonPath: .spec.parameters.kubeConfigSecretRef.name
       schema:
         openAPIV3Schema:
           type: object
