@@ -80,9 +80,11 @@ spec:
                           required:
                             - version
                     source:
+                      description: Where the desired cluster state is read from. Only a Git repository is supported.
                       type: object
                       properties:
                         git:
+                          description: Git repository that Flux synchronizes the cluster from.
                           type: object
                           properties:
                             interval:
@@ -104,6 +106,7 @@ spec:
                               pattern: ^(http|https|ssh)://.*$
                               type: string
                             path:
+                              description: Path within the Git repository that Flux applies, relative to the repository root. Defaults to "/".
                               type: string
                               default: "/"
                             ref:
