@@ -12,6 +12,9 @@ _items = [
                 helmv1beta1.Release {
                     metadata = {
                         name = "release-flux"
+                        annotations = {
+                            "crossplane.io/composition-resource-name" = "release-flux"
+                        }
                     }
                     spec = {
                         providerConfigRef = {
@@ -36,6 +39,10 @@ _items = [
                 helmv1beta1.Release {
                     metadata = {
                         name = "sync-flux"
+                        annotations = {
+                            "crossplane.io/composition-resource-name" = "sync-flux"
+                            "crossplane.io/external-name" = "configuration-gitops-flux"
+                        }
                     }
                     spec = {
                         providerConfigRef = {
