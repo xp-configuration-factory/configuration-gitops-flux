@@ -164,11 +164,15 @@ func flux() map[string]any {
 				},
 				"source": map[string]any{
 					"git": map[string]any{
-						"url":      "https://github.com/upbound/platform-ref-aws/",
-						"ref":      map[string]any{"name": "refs/heads/main"},
+						// A small, valid kustomization: the sync Helm release waits for
+						// Flux to reconcile it, so the XR's readiness depends on the
+						// synced content. A large repository whose first reconcile
+						// doesn't finish within the wait keeps the XR from Ready.
+						"url":      "https://github.com/stefanprodan/podinfo",
+						"ref":      map[string]any{"name": "refs/tags/6.7.1"},
 						"interval": "5m0s",
 						"timeout":  "60s",
-						"path":     "/",
+						"path":     "./kustomize",
 					},
 				},
 			},
