@@ -60,7 +60,7 @@ _items = [
                             values = {
                                 gitRepository = {
                                     spec = {
-                                        gitImplementation = "go-git"
+                                        "(gitImplementation == null)" = True
                                         timeout = "60s"
                                         interval = "5m0s"
                                         url = "https://github.com/upbound/platform-ref-aws/"
