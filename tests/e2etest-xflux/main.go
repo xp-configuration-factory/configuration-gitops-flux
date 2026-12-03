@@ -54,16 +54,19 @@ func main() {
 		Spec: &metav1alpha1.E2ETestSpec{
 			Crossplane: &metav1alpha1.E2ETestSpecCrossplane{
 				Version: ptr.To("2.1.3-up.2"),
+				State:   ptr.To(metav1alpha1.E2ETestSpecCrossplaneStateRunning),
 				AutoUpgrade: &metav1alpha1.E2ETestSpecCrossplaneAutoUpgrade{
 					Channel: ptr.To(metav1alpha1.E2ETestSpecCrossplaneAutoUpgradeChannelRapid),
 				},
 			},
-			DefaultConditions: &[]string{"Ready"},
-			Manifests:         &manifests,
-			InitResources:     &initResources,
-			ExtraResources:    &extraResources,
-			SkipDelete:        ptr.To(false),
-			TimeoutSeconds:    ptr.To(4500),
+			DefaultConditions:     &[]string{"Ready"},
+			Manifests:             &manifests,
+			InitResources:         &initResources,
+			ExtraResources:        &extraResources,
+			SetupTimeoutSeconds:   ptr.To(600),
+			CleanupTimeoutSeconds: ptr.To(600),
+			SkipDelete:            ptr.To(false),
+			TimeoutSeconds:        ptr.To(4500),
 		},
 	}
 
