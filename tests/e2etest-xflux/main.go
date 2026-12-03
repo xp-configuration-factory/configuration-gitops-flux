@@ -164,15 +164,17 @@ func flux() map[string]any {
 				},
 				"source": map[string]any{
 					"git": map[string]any{
-						// A small, valid kustomization: the sync Helm release waits for
-						// Flux to reconcile it, so the XR's readiness depends on the
-						// synced content. A large repository whose first reconcile
-						// doesn't finish within the wait keeps the XR from Ready.
+						// A small, valid kustomization that sets its own namespace and
+						// creates it: the sync Helm release waits for Flux to reconcile
+						// it, so the XR's readiness depends on the synced content, and
+						// the XR sets no target namespace for objects that lack one.
+						// The previous source, the root of a large repository, never got
+						// a status from Flux; whether its size was the cause is untested.
 						"url":      "https://github.com/stefanprodan/podinfo",
 						"ref":      map[string]any{"name": "refs/tags/6.7.1"},
 						"interval": "5m0s",
 						"timeout":  "60s",
-						"path":     "./kustomize",
+						"path":     "./deploy/overlays/dev",
 					},
 				},
 			},
