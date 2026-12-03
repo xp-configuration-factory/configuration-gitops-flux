@@ -63,7 +63,11 @@ _items = [
                             id = "uptest-gitops-flux-cluster"
                             nodes = {
                                 count = 1
-                                instanceType = "t3.small"
+                                # t3.small allows 11 pods per node. The EKS addons (kube-proxy,
+                                # vpc-cni, coredns x2, pod-identity-agent, ebs-csi x3) take 8, and
+                                # the Flux controllers need 4 more, so one stays Pending and the
+                                # Helm release never becomes ready. t3.medium allows 17.
+                                instanceType = "t3.medium"
                             }
                             region = "us-west-1"
                             version = "1.33"
