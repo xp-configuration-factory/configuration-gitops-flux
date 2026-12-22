@@ -1,1 +1,23 @@
-* @upbound/team-solutions
+# Managed centrally in upbound/sa-up (gitops/shared-files/configurations-new-devex)
+# and synced to the configuration repos as .github/CODEOWNERS. Edit it there.
+#
+# Only paths whose code runs with the e2e robot's credentials in the merge queue
+# (the workflows, and the tests with their hook scripts) need a code owner's
+# review. Everything else needs the normal approving review.
+/.github/ @upbound/team-solutions @haarchri
+/tests/ @upbound/team-solutions @haarchri
+
+# Except the Python test dependency pins: no owner, so Renovate's own approval
+# merges those bumps (after the 3-day release age and e2e in the merge queue).
+# Test code and hook scripts under tests/ still need a code owner. Must stay
+# below /tests/: the last matching line wins.
+/tests/**/pyproject.toml
+
+# And the e2e test definitions (main.k, main.py): Renovate bumps the package
+# and Crossplane versions pinned there (renovate.json5, custom managers), so
+# those PRs merge with Renovate's own approval too. They are data rendered into
+# manifests; hook scripts they point to and the Python e2e tests (tests/*/test/)
+# keep their code owner. Any other change to them still needs the normal
+# approving review.
+/tests/e2etest-*/main.k
+/tests/e2etest-*/main.py

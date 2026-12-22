@@ -15,36 +15,104 @@ import (
 )
 
 func main() {
-	assertResources := resourcesToItems[metav1alpha1.CompositionTestSpecAssertResourcesItem](
-		fluxRelease(),
-		syncRelease(),
-	)
-	test := metav1alpha1.CompositionTest{
-		APIVersion: ptr.To(metav1alpha1.CompositionTestAPIVersionmetaDevUpboundIoV1Alpha1),
-		Kind:       ptr.To(metav1alpha1.CompositionTestKindCompositionTest),
-		Metadata: &metav1.ObjectMeta{
-			Name: ptr.To("flux-test"),
-		},
-		Spec: &metav1alpha1.CompositionTestSpec{
-			AssertResources: &assertResources,
-			CompositionPath: ptr.To("apis/flux/composition.yaml"),
-			XrPath:          ptr.To("examples/flux-xr.yaml"),
-			XrdPath:         ptr.To("apis/flux/definition.yaml"),
-			TimeoutSeconds:  ptr.To(120),
-			Validate:        ptr.To(false),
-		},
+	// release-flux is rendered right away: sync-flux waits for it.
+	// sync-flux's GitRepository and Kustomization need release-flux's CRDs, so
+	// it is rendered once release-flux is Ready, and it stays even when
+	// release-flux turns unready (for example during an upgrade).
+	// Deletion order: release-flux (controllers, CRDs) is kept until sync-flux
+	// is uninstalled.
+	tests := []metav1alpha1.CompositionTest{
+		compositionTest("flux-test", nil, fluxRelease()),
+		compositionTest("flux-sync-after-release-ready",
+			[]any{observedRelease("release-flux", "True")},
+			fluxRelease(), syncRelease()),
+		compositionTest("flux-sync-kept-when-release-unready",
+			[]any{observedRelease("release-flux", "False"), observedRelease("sync-flux", "True")},
+			fluxRelease(), syncRelease()),
+		compositionTest("flux-deletion-order-usage",
+			[]any{observedRelease("release-flux", "True"), observedRelease("sync-flux", "True")},
+			usage()),
 	}
 
 	// Wrap in items array as expected by the test runner
-	output := map[string]interface{}{
-		"items": []interface{}{test},
+	items := make([]any, 0, len(tests))
+	for _, t := range tests {
+		items = append(items, t)
 	}
-	out, err := yaml.Marshal(output)
+	out, err := yaml.Marshal(map[string]any{"items": items})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error encoding YAML: %v\n", err)
 		os.Exit(1)
 	}
 	fmt.Print(string(out))
+}
+
+func compositionTest(name string, observed []any, assertions ...any) metav1alpha1.CompositionTest {
+	assertResources := resourcesToItems[metav1alpha1.CompositionTestSpecAssertResourcesItem](assertions...)
+	spec := &metav1alpha1.CompositionTestSpec{
+		AssertResources: &assertResources,
+		CompositionPath: ptr.To("apis/flux/composition.yaml"),
+		XrPath:          ptr.To("examples/flux-xr.yaml"),
+		XrdPath:         ptr.To("apis/flux/definition.yaml"),
+		TimeoutSeconds:  ptr.To(120),
+		Validate:        ptr.To(false),
+	}
+	if observed != nil {
+		items := resourcesToItems[metav1alpha1.CompositionTestSpecObservedResourcesItem](observed...)
+		spec.ObservedResources = &items
+	}
+	return metav1alpha1.CompositionTest{
+		APIVersion: ptr.To(metav1alpha1.CompositionTestAPIVersionmetaDevUpboundIoV1Alpha1),
+		Kind:       ptr.To(metav1alpha1.CompositionTestKindCompositionTest),
+		Metadata:   &metav1.ObjectMeta{Name: ptr.To(name)},
+		Spec:       spec,
+	}
+}
+
+// observedRelease is an observed Helm release with the given Ready status.
+func observedRelease(name, ready string) map[string]any {
+	reason := "Creating"
+	if ready == "True" {
+		reason = "Available"
+	}
+	return map[string]any{
+		"apiVersion": "helm.m.crossplane.io/v1beta1",
+		"kind":       "Release",
+		"metadata": map[string]any{
+			"name":        name,
+			"namespace":   "default",
+			"annotations": map[string]any{"crossplane.io/composition-resource-name": name},
+		},
+		"spec": map[string]any{"forProvider": map[string]any{"chart": map[string]any{"name": name}}},
+		"status": map[string]any{"conditions": []any{
+			map[string]any{"type": "Ready", "status": ready, "reason": reason, "lastTransitionTime": "2025-01-01T00:00:00Z"},
+			map[string]any{"type": "Synced", "status": "True", "reason": "ReconcileSuccess", "lastTransitionTime": "2025-01-01T00:00:00Z"},
+		}},
+	}
+}
+
+// usage is the expected Usage that keeps release-flux until sync-flux is gone.
+func usage() map[string]any {
+	release := func(name string) map[string]any {
+		return map[string]any{
+			"apiVersion":  "helm.m.crossplane.io/v1beta1",
+			"kind":        "Release",
+			"resourceRef": map[string]any{"name": name},
+		}
+	}
+	return map[string]any{
+		"apiVersion": "protection.crossplane.io/v1beta1",
+		"kind":       "Usage",
+		"metadata": map[string]any{
+			"annotations": map[string]any{"crossplane.io/composition-resource-name": "usage-release-flux-by-sync-flux"},
+		},
+		"spec": map[string]any{
+			"replayDeletion": true,
+			"reason":         "release-flux (Flux controllers and CRDs) must stay until sync-flux is uninstalled",
+			"of":             release("release-flux"),
+			"by":             release("sync-flux"),
+		},
+	}
 }
 
 func providerConfigRef() *helmv1beta1.ReleaseSpecProviderConfigRef {
@@ -114,10 +182,10 @@ func syncRelease() helmv1beta1.Release {
 					"gitRepository": map[string]any{
 						"spec": map[string]any{
 							// An expression key: the composed release must not set gitImplementation.
-							"(gitImplementation == null)": true,
-							"timeout":                     "60s",
-							"interval":                    "5m0s",
-							"url":                         "https://github.com/upbound/platform-ref-aws/",
+							"(gitImplementation == `null`)": true,
+							"timeout":                       "60s",
+							"interval":                      "5m0s",
+							"url":                           "https://github.com/upbound/platform-ref-aws/",
 							"ref": map[string]any{
 								"name":   "refs/heads/main",
 								"branch": "",

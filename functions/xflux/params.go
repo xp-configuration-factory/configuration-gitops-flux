@@ -11,8 +11,9 @@ import (
 
 // The composition resource names this function emits.
 const (
-	keyFlux = "release-flux"
-	keySync = "sync-flux"
+	keyFlux  = "release-flux"
+	keySync  = "sync-flux"
+	keyUsage = "usage-release-flux-by-sync-flux"
 )
 
 // Defaults for parameters that are unset or empty.
