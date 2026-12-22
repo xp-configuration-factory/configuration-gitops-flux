@@ -16,34 +16,21 @@ import (
 
 func main() {
 	manifests := resourcesToItems[metav1alpha1.E2ETestSpecManifestsItem](
-		network(),
 		eks(),
 		flux(),
 	)
 	initResources := resourcesToItems[metav1alpha1.E2ETestSpecInitResourcesItem](
-		pkg("Configuration", "configuration-aws-eks", "xpkg.upbound.io/upbound/configuration-aws-eks:v2.0.0"),
-		pkg("Configuration", "configuration-aws-network", "xpkg.upbound.io/upbound/configuration-aws-network:v2.0.0"),
-		pkg("Provider", "upbound-provider-family-aws", "xpkg.upbound.io/upbound/provider-family-aws:v2.3.0"),
+		pkg("Configuration", "configuration-aws-eks", "xpkg.upbound.io/upbound/configuration-aws-eks:v2.4.0"),
+		pkg("Configuration", "configuration-aws-network", "xpkg.upbound.io/upbound/configuration-aws-network:v2.2.0"),
+		pkg("Provider", "upbound-provider-family-aws", "xpkg.upbound.io/upbound/provider-family-aws:v2.10.0"),
 	)
 	extraResources := resourcesToItems[metav1alpha1.E2ETestSpecExtraResourcesItem](
-		map[string]any{
-			"apiVersion": "aws.m.upbound.io/v1beta1",
-			"kind":       "ProviderConfig",
-			"metadata": map[string]any{
-				"name":      "default",
-				"namespace": "default",
-			},
-			"spec": map[string]any{
-				"credentials": map[string]any{
-					"source": "Upbound",
-					"upbound": map[string]any{
-						"webIdentity": map[string]any{
-							"roleARN": "arn:aws:iam::609897127049:role/solutions-e2e-provider-aws",
-						},
-					},
-				},
-			},
-		},
+		providerConfig(),
+		// Not a manifest: up deletes manifests all at once, and in-cluster
+		// controllers (public subnets) lose the AWS APIs with the network's
+		// routes before they delete their volumes and load balancers. The
+		// workflow deletes extraResources after everything else.
+		network(),
 	)
 	test := metav1alpha1.E2ETest{
 		APIVersion: ptr.To(metav1alpha1.E2ETestAPIVersionmetaDevUpboundIoV1Alpha1),
@@ -53,7 +40,7 @@ func main() {
 		},
 		Spec: &metav1alpha1.E2ETestSpec{
 			Crossplane: &metav1alpha1.E2ETestSpecCrossplane{
-				Version: ptr.To("2.1.3-up.2"),
+				Version: ptr.To("2.5.0-up.1"),
 				State:   ptr.To(metav1alpha1.E2ETestSpecCrossplaneStateRunning),
 				AutoUpgrade: &metav1alpha1.E2ETestSpecCrossplaneAutoUpgrade{
 					Channel: ptr.To(metav1alpha1.E2ETestSpecCrossplaneAutoUpgradeChannelRapid),
@@ -80,6 +67,27 @@ func main() {
 		os.Exit(1)
 	}
 	fmt.Print(string(out))
+}
+
+func providerConfig() map[string]any {
+	return map[string]any{
+		"apiVersion": "aws.m.upbound.io/v1beta1",
+		"kind":       "ProviderConfig",
+		"metadata": map[string]any{
+			"name":      "default",
+			"namespace": "default",
+		},
+		"spec": map[string]any{
+			"credentials": map[string]any{
+				"source": "Upbound",
+				"upbound": map[string]any{
+					"webIdentity": map[string]any{
+						"roleARN": "arn:aws:iam::609897127049:role/solutions-e2e-provider-aws",
+					},
+				},
+			},
+		},
+	}
 }
 
 func pkg(kind, name, pkg string) map[string]any {

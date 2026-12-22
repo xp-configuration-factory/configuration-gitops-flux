@@ -18,11 +18,20 @@ func xrJSON(meta, params string) string {
 	return `{"apiVersion":"gitops.platform.upbound.io/v1alpha1","kind":"Flux","metadata":{"name":"f","namespace":"default"` + meta + `},"spec":{"parameters":` + params + `}}`
 }
 
-func run(t *testing.T, xr string) *fnv1.RunFunctionResponse {
+// observedRelease is an observed Helm release with the given Ready status.
+func observedRelease(name, ready string) *fnv1.Resource {
+	return &fnv1.Resource{Resource: resource.MustStructJSON(`{"apiVersion":"helm.m.crossplane.io/v1beta1","kind":"Release",` +
+		`"metadata":{"name":"` + name + `-abc12","namespace":"default"},` +
+		`"status":{"conditions":[{"type":"Ready","status":"` + ready + `","reason":"x","lastTransitionTime":"2025-01-01T00:00:00Z"}]}}`)}
+}
+
+func run(t *testing.T, xr string, observed ...map[string]*fnv1.Resource) *fnv1.RunFunctionResponse {
 	t.Helper()
-	req := &fnv1.RunFunctionRequest{
-		Observed: &fnv1.State{Composite: &fnv1.Resource{Resource: resource.MustStructJSON(xr)}},
+	state := &fnv1.State{Composite: &fnv1.Resource{Resource: resource.MustStructJSON(xr)}}
+	for _, o := range observed {
+		state.Resources = o
 	}
+	req := &fnv1.RunFunctionRequest{Observed: state}
 	rsp, err := (&Function{log: logging.NewNopLogger()}).RunFunction(context.Background(), req)
 	if err != nil {
 		t.Fatal(err)
@@ -153,7 +162,7 @@ func TestRunFunction(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			rsp := run(t, xrJSON(tc.meta, tc.params))
+			rsp := run(t, xrJSON(tc.meta, tc.params), map[string]*fnv1.Resource{keyFlux: observedRelease(keyFlux, "True")})
 			if f := fatals(rsp); len(f) != 0 {
 				t.Fatalf("fatal results: %q", f)
 			}
@@ -172,6 +181,90 @@ func TestRunFunction(t *testing.T) {
 				t.Errorf("%s (-want +got):\n%s", keySync, diff)
 			}
 		})
+	}
+}
+
+func TestRunFunctionGates(t *testing.T) {
+	xr := xrJSON("", minimalParams)
+	cases := map[string]struct {
+		observed map[string]*fnv1.Resource
+		want     []string
+	}{
+		// sync-flux's CRDs come with release-flux: wait for it.
+		"NothingObserved": {want: []string{keyFlux}},
+		"FluxNotReady": {
+			observed: map[string]*fnv1.Resource{keyFlux: observedRelease(keyFlux, "False")},
+			want:     []string{keyFlux},
+		},
+		"FluxReady": {
+			observed: map[string]*fnv1.Resource{keyFlux: observedRelease(keyFlux, "True")},
+			want:     []string{keyFlux, keySync},
+		},
+		// Once sync-flux exists it stays, whatever release-flux's state.
+		"SyncKeptWhenFluxNotReady": {
+			observed: map[string]*fnv1.Resource{
+				keyFlux: observedRelease(keyFlux, "False"),
+				keySync: observedRelease(keySync, "True"),
+			},
+			want: []string{keyFlux, keySync, keyUsage},
+		},
+		// Deletion order: release-flux outlives sync-flux.
+		"BothObserved": {
+			observed: map[string]*fnv1.Resource{
+				keyFlux: observedRelease(keyFlux, "True"),
+				keySync: observedRelease(keySync, "True"),
+			},
+			want: []string{keyFlux, keySync, keyUsage},
+		},
+		"OnlySyncObserved": {
+			observed: map[string]*fnv1.Resource{keySync: observedRelease(keySync, "True")},
+			want:     []string{keyFlux, keySync},
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			rsp := run(t, xr, tc.observed)
+			if f := fatals(rsp); len(f) != 0 {
+				t.Fatalf("fatal results: %q", f)
+			}
+			var names []string
+			for n := range rsp.GetDesired().GetResources() {
+				names = append(names, n)
+			}
+			slices.Sort(names)
+			want := slices.Clone(tc.want)
+			slices.Sort(want)
+			if diff := cmp.Diff(want, names); diff != "" {
+				t.Errorf("desired resources (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func TestRunFunctionUsage(t *testing.T) {
+	rsp := run(t, xrJSON(`,"labels":{"team":"a"}`, minimalParams), map[string]*fnv1.Resource{
+		keyFlux: observedRelease(keyFlux, "True"),
+		keySync: observedRelease(keySync, "True"),
+	})
+	want := map[string]any{
+		"apiVersion": "protection.crossplane.io/v1beta1",
+		"kind":       "Usage",
+		"metadata":   map[string]any{"name": keyUsage, "labels": map[string]any{"team": "a"}},
+		"spec": map[string]any{
+			"replayDeletion": true,
+			"reason":         "release-flux (Flux controllers and CRDs) must stay until sync-flux is uninstalled",
+			"of": map[string]any{
+				"apiVersion": "helm.m.crossplane.io/v1beta1", "kind": "Release",
+				"resourceRef": map[string]any{"name": "release-flux-abc12"},
+			},
+			"by": map[string]any{
+				"apiVersion": "helm.m.crossplane.io/v1beta1", "kind": "Release",
+				"resourceRef": map[string]any{"name": "sync-flux-abc12"},
+			},
+		},
+	}
+	if diff := cmp.Diff(want, desired(t, rsp, keyUsage)); diff != "" {
+		t.Errorf("%s (-want +got):\n%s", keyUsage, diff)
 	}
 }
 

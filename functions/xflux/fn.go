@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
+	xpv1 "github.com/crossplane/crossplane-runtime/v2/apis/common/v1"
 	"github.com/crossplane/function-sdk-go/errors"
 	"github.com/crossplane/function-sdk-go/logging"
 	fnv1 "github.com/crossplane/function-sdk-go/proto/v1"
@@ -45,10 +46,31 @@ func (f *Function) RunFunction(_ context.Context, req *fnv1.RunFunctionRequest) 
 		return rsp, nil
 	}
 
-	for name, model := range map[resource.Name]any{
-		keyFlux: fluxRelease(p),
-		keySync: syncRelease(p),
-	} {
+	observed, err := request.GetObservedComposedResources(req)
+	if err != nil {
+		response.Fatal(rsp, errors.Wrap(err, "cannot get observed composed resources"))
+		return rsp, nil
+	}
+
+	models := map[resource.Name]any{keyFlux: fluxRelease(p)}
+
+	// sync-flux installs GitRepository and Kustomization objects, whose CRDs
+	// come with release-flux: install it only once release-flux is Ready, and
+	// keep it once it exists, so that a release-flux upgrade doesn't remove it.
+	if _, ok := observed[keySync]; ok || isReady(observed, keyFlux) {
+		models[keySync] = syncRelease(p)
+	}
+
+	// Deletion order: the Flux controllers must outlive the sync objects to
+	// clear their finalizers, and the CRDs must exist for Helm to uninstall
+	// them.
+	if flux, ok := observed[keyFlux]; ok {
+		if sync, ok := observed[keySync]; ok {
+			models[keyUsage] = usage(p, flux.Resource.GetName(), sync.Resource.GetName())
+		}
+	}
+
+	for name, model := range models {
 		c := composed.New()
 		if err := convertViaJSON(c, model); err != nil {
 			response.Fatal(rsp, errors.Wrapf(err, "cannot convert %s", name))
@@ -62,6 +84,12 @@ func (f *Function) RunFunction(_ context.Context, req *fnv1.RunFunctionRequest) 
 		return rsp, nil
 	}
 	return rsp, nil
+}
+
+// isReady returns whether the observed composed resource exists and is Ready.
+func isReady(observed map[resource.Name]resource.ObservedComposed, name resource.Name) bool {
+	o, ok := observed[name]
+	return ok && o.Resource.GetCondition(xpv1.TypeReady).Status == "True"
 }
 
 // convertViaJSON converts between the generated models, which are not

@@ -117,3 +117,26 @@ func syncRelease(p *parameters) *helmv1beta1.Release {
 		},
 	)
 }
+
+// usage keeps release-flux (the Flux controllers and CRDs) until sync-flux is
+// uninstalled. It has no generated model, so it is a map.
+func usage(p *parameters, fluxName, syncName string) map[string]any {
+	release := func(name string) map[string]any {
+		return map[string]any{
+			"apiVersion":  "helm.m.crossplane.io/v1beta1",
+			"kind":        "Release",
+			"resourceRef": map[string]any{"name": name},
+		}
+	}
+	return map[string]any{
+		"apiVersion": "protection.crossplane.io/v1beta1",
+		"kind":       "Usage",
+		"metadata":   p.metadata(keyUsage, nil),
+		"spec": map[string]any{
+			"replayDeletion": true,
+			"reason":         "release-flux (Flux controllers and CRDs) must stay until sync-flux is uninstalled",
+			"of":             release(fluxName),
+			"by":             release(syncName),
+		},
+	}
+}
