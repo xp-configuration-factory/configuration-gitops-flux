@@ -12,6 +12,20 @@ spec:
     - name: v1alpha1
       served: true
       referenceable: true
+      additionalPrinterColumns:
+        - name: git-url
+          type: string
+          jsonPath: .spec.parameters.source.git.url
+        - name: ref
+          type: string
+          jsonPath: .spec.parameters.source.git.ref.name
+        - name: path
+          type: string
+          jsonPath: .spec.parameters.source.git.path
+        - name: kubeconfig-secret
+          type: string
+          priority: 1
+          jsonPath: .spec.parameters.kubeConfigSecretRef.name
       schema:
         openAPIV3Schema:
           type: object
@@ -67,8 +81,6 @@ spec:
                               description: flux helm-chart version to run.
                               type: string
                               default: "2.10.6"
-                          required:
-                            - version
                         fluxSync:
                           description: Configuration for the Flux Sync Helm-Chart.
                           type: object
@@ -77,12 +89,12 @@ spec:
                               description: flux sync helm-chart version to run.
                               type: string
                               default: "1.7.2"
-                          required:
-                            - version
                     source:
+                      description: Where the desired cluster state is read from. Only a Git repository is supported.
                       type: object
                       properties:
                         git:
+                          description: Git repository that Flux synchronizes the cluster from.
                           type: object
                           properties:
                             interval:
@@ -104,6 +116,7 @@ spec:
                               pattern: ^(http|https|ssh)://.*$
                               type: string
                             path:
+                              description: Path within the Git repository that Flux applies, relative to the repository root. Defaults to "/".
                               type: string
                               default: "/"
                             ref:
@@ -119,14 +132,46 @@ spec:
                                     \"refs/merge-requests/1/head\""
                                   type: string
                           required:
-                            - interval
-                            - timeout
                             - url
-                            - path
                             - ref
                       required:
                         - git
                   required:
                     - providerConfigName
-                    - managementPolicies
                     - source
+            status:
+              type: object
+              description: Observed state of the Flux installation.
+              properties:
+                conditions:
+                  type: array
+                  description: Conditions of the Flux resource, such as Ready and Synced.
+                  items:
+                    type: object
+                    description: A condition of the Flux resource.
+                    properties:
+                      type:
+                        type: string
+                        description: Type of the condition, for example Ready or Synced.
+                      status:
+                        type: string
+                        description: Status of the condition, one of True, False or Unknown.
+                      reason:
+                        type: string
+                        description: Machine-readable reason for the last transition of the condition.
+                      message:
+                        type: string
+                        description: Human-readable details about the last transition of the condition.
+                      lastTransitionTime:
+                        type: string
+                        format: date-time
+                        description: Time of the last transition of the condition.
+                      observedGeneration:
+                        type: integer
+                        format: int64
+                        description: Generation of the resource the condition was set for.
+                    required:
+                      - type
+                      - status
+                      - lastTransitionTime
+                      - reason
