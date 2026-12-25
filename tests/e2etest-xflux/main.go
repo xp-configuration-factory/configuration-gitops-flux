@@ -22,7 +22,7 @@ func main() {
 	initResources := resourcesToItems[metav1alpha1.E2ETestSpecInitResourcesItem](
 		pkg("Configuration", "configuration-aws-eks", "xpkg.upbound.io/upbound/configuration-aws-eks:v2.4.0"),
 		pkg("Configuration", "configuration-aws-network", "xpkg.upbound.io/upbound/configuration-aws-network:v2.2.0"),
-		pkg("Provider", "upbound-provider-family-aws", "xpkg.upbound.io/upbound/provider-family-aws:v2.10.0"),
+		pkg("Provider", "upbound-provider-family-aws", "xpkg.upbound.io/upbound/provider-family-aws:v2.11.0"),
 	)
 	extraResources := resourcesToItems[metav1alpha1.E2ETestSpecExtraResourcesItem](
 		providerConfig(),
@@ -40,7 +40,7 @@ func main() {
 		},
 		Spec: &metav1alpha1.E2ETestSpec{
 			Crossplane: &metav1alpha1.E2ETestSpecCrossplane{
-				Version: ptr.To("2.5.0-up.1"),
+				Version: ptr.To("2.5.0-up.2"),
 				State:   ptr.To(metav1alpha1.E2ETestSpecCrossplaneStateRunning),
 				AutoUpgrade: &metav1alpha1.E2ETestSpecCrossplaneAutoUpgrade{
 					Channel: ptr.To(metav1alpha1.E2ETestSpecCrossplaneAutoUpgradeChannelRapid),
