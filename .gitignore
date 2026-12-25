@@ -7,3 +7,4 @@
 *.xpkg
 kubeconfig
 .up
+functions/xflux/xflux
