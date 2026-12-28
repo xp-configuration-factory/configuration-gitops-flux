@@ -20,6 +20,7 @@ func main() {
 		flux(),
 	)
 	initResources := resourcesToItems[metav1alpha1.E2ETestSpecInitResourcesItem](
+		noDefaultActivation(),
 		pkg("Configuration", "configuration-aws-eks", "xpkg.upbound.io/upbound/configuration-aws-eks:v2.4.0"),
 		pkg("Configuration", "configuration-aws-network", "xpkg.upbound.io/upbound/configuration-aws-network:v2.2.0"),
 		pkg("Provider", "upbound-provider-family-aws", "xpkg.upbound.io/upbound/provider-family-aws:v2.11.0"),
@@ -67,6 +68,18 @@ func main() {
 		os.Exit(1)
 	}
 	fmt.Print(string(out))
+}
+
+// noDefaultActivation switches off the default policy, which activates every
+// type: the Flux instance becomes Ready only if this package's own policy
+// activates all it composes. The network and cluster packages ship theirs.
+func noDefaultActivation() map[string]any {
+	return map[string]any{
+		"apiVersion": "apiextensions.crossplane.io/v1alpha1",
+		"kind":       "ManagedResourceActivationPolicy",
+		"metadata":   map[string]any{"name": "default"},
+		"spec":       map[string]any{"activate": []string{""}},
+	}
 }
 
 func providerConfig() map[string]any {
